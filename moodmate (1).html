@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MoodMate – Smart Mood Tracker with AI Assistant</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            blue: '#4a90e2',
+                            green: '#2ecc71',
+                            softBlue: '#eef5fc',
+                            softGreen: '#ebfaf1',
+                            darkBg: '#0f172a',
+                            darkCard: '#1e293b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts & Icon Packs -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- React, ReactDOM & Babel -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        h1, h2, h3, .font-fredoka {
+            font-family: 'Fredoka', sans-serif;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+        .dark .glass {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        /* Custom Scrollbar for better UI look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background: white !important;
+                color: black !important;
+            }
+            .print-full {
+                width: 100% !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-brand-darkBg text-slate-800 dark:text-slate-100 min-h-screen">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Mock Initial Data
+        const initialUsers = [
+            { id: 1, name: "Ahmad Danish", email: "danish@moodmate.com" }
+        ];
+
+        const initialMoodRecords = [
+            { id: 1, user_id: 1, mood: "Happy", emoji: "😄", stress_level: 2, note: "Completed React milestone! Had a great coffee sessions.", activity: ["Coding", "Exercise", "Coffee"], created_at: "2026-06-10" },
+            { id: 2, user_id: 1, mood: "Neutral", emoji: "😐", stress_level: 4, note: "Normal day at work. Finished documentation.", activity: ["Work"], created_at: "2026-06-11" },
+            { id: 3, user_id: 1, mood: "Stressed", emoji: "😟", stress_level: 8, note: "Too many sudden meetings today. Felt overwhelmed.", activity: ["Work", "Meetings"], created_at: "2026-06-12" },
+            { id: 4, user_id: 1, mood: "Sad", emoji: "😔", stress_level: 5, note: "Rained all day. Couldn't go out for jogging.", activity: ["Rest"], created_at: "2026-06-13" },
+            { id: 5, user_id: 1, mood: "Good", emoji: "😊", stress_level: 3, note: "Watched an inspiring movie. Feeling re-energized.", activity: ["Movie", "Relaxing"], created_at: "2026-06-14" },
+            { id: 6, user_id: 1, mood: "Anxious", emoji: "😰", stress_level: 7, note: "Preparing for a big client presentation.", activity: ["Work"], created_at: "2026-06-15" },
+            { id: 7, user_id: 1, mood: "Happy", emoji: "😄", stress_level: 1, note: "Presentation went exceptionally well! Celebrating tonight.", activity: ["Social", "Dining"], created_at: "2026-06-16" }
+        ];
+
+        const initialJournals = [
+            { id: 1, user_id: 1, title: "Anxiety & Growth", content: "Today I realised anxiety is just a signal of growth. The presentation went well because of my preparation.", created_at: "2026-06-16" },
+            { id: 2, user_id: 1, title: "Rainy Reflections", content: "Sometimes staying indoors is peaceful. I should learn to enjoy the quiet moments instead of complaining about the rain.", created_at: "2026-06-13" }
+        ];
+
+        const quotes = [
+            "Your mental health is a priority. Your happiness is an essential. Your self-care is a necessity.",
+            "You don't have to control your thoughts. You just have to stop letting them control you.",
+            "Healing takes time, and asking for help is a courageous step.",
+            "Every day is a new beginning. Take a deep breath, smile, and start again.",
+            "You are stronger than you think, braver than you believe, and loved more than you know."
+        ];
+
+        function App() {
+            const [users, setUsers] = useState(() => {
+                const stored = localStorage.getItem('moodmate_users');
+                return stored ? JSON.parse(stored) : initialUsers;
+            });
+            const [moodRecords, setMoodRecords] = useState(() => {
+                const stored = localStorage.getItem('moodmate_mood_records');
+                return stored ? JSON.parse(stored) : initialMoodRecords;
+            });
+            const [journals, setJournals] = useState(() => {
+                const stored = localStorage.getItem('moodmate_journals');
+                return stored ? JSON.parse(stored) : initialJournals;
+            });
+
+            // Set current user to always be logged in (Ahmad Danish)
+            const defaultUser = { id: 1, name: "Ahmad Danish", email: "danish@moodmate.com" };
+            const [currentUser, setCurrentUser] = useState(() => {
+                const stored = localStorage.getItem('moodmate_current_user');
+                return stored ? JSON.parse(stored) : defaultUser;
+            });
+
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [darkMode, setDarkMode] = useState(() => {
+                const stored = localStorage.getItem('moodmate_dark_mode');
+                return stored === 'true';
+            });
+
+            // Navigation and modals
+            const [showReminder, setShowReminder] = useState(true);
+            const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+
+            // Form states
+            const [selectedMood, setSelectedMood] = useState('Good');
+            const [selectedEmoji, setSelectedEmoji] = useState('😊');
+            const [stressLevel, setStressLevel] = useState(3);
+            const [moodNote, setMoodNote] = useState('');
+            const [selectedActivities, setSelectedActivities] = useState([]);
+            const [customActivity, setCustomActivity] = useState('');
+
+            // Journal forms
+            const [journalTitle, setJournalTitle] = useState('');
+            const [journalContent, setJournalContent] = useState('');
+            const [searchJournalDate, setSearchJournalDate] = useState('');
+            const [editingJournalId, setEditingJournalId] = useState(null);
+
+            // Chatbot state
+            const [chatMessages, setChatMessages] = useState([
+                { sender: 'ai', text: "Hi there! I'm your AI emotional supporter. Tell me how you're feeling today, or ask me for tips to relax.", time: "Just now" }
+            ]);
+            const [userInputChat, setUserInputChat] = useState('');
+            const [isChatTyping, setIsChatTyping] = useState(false);
+
+            // Profile fields
+            const [profileName, setProfileName] = useState(currentUser.name);
+            const [profileEmail, setProfileEmail] = useState(currentUser.email);
+
+            useEffect(() => {
+                localStorage.setItem('moodmate_users', JSON.stringify(users));
+            }, [users]);
+
+            useEffect(() => {
+                localStorage.setItem('moodmate_mood_records', JSON.stringify(moodRecords));
+            }, [moodRecords]);
+
+            useEffect(() => {
+                localStorage.setItem('moodmate_journals', JSON.stringify(journals));
+            }, [journals]);
+
+            useEffect(() => {
+                if (currentUser) {
+                    localStorage.setItem('moodmate_current_user', JSON.stringify(currentUser));
+                    setProfileName(currentUser.name);
+                    setProfileEmail(currentUser.email);
+                } else {
+                    localStorage.removeItem('moodmate_current_user');
+                }
+            }, [currentUser]);
+
+            useEffect(() => {
+                localStorage.setItem('moodmate_dark_mode', darkMode);
+                if (darkMode) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            }, [darkMode]);
+
+            // Chart Refs
+            const trendChartRef = useRef(null);
+            const distributionChartRef = useRef(null);
+            const stressChartRef = useRef(null);
+
+            useEffect(() => {
+                if (activeTab === 'analytics' && currentUser) {
+                    renderCharts();
+                }
+            }, [activeTab, moodRecords]);
+
+            const showToast = (message, type = 'success') => {
+                setToast({ show: true, message, type });
+                setTimeout(() => setToast({ show: false, message: '', type: 'success' }), 4000);
+            };
+
+            const handleProfileUpdate = (e) => {
+                e.preventDefault();
+                const updatedUser = {
+                    ...currentUser,
+                    name: profileName,
+                    email: profileEmail
+                };
+
+                setUsers(users.map(u => u.id === currentUser.id ? updatedUser : u));
+                setCurrentUser(updatedUser);
+                showToast('Profile updated successfully!', 'success');
+            };
+
+            const moodOptions = [
+                { mood: "Happy", emoji: "😄", color: "text-green-500", bg: "bg-green-500" },
+                { mood: "Good", emoji: "😊", color: "text-emerald-400", bg: "bg-emerald-400" },
+                { mood: "Neutral", emoji: "😐", color: "text-slate-400", bg: "bg-slate-400" },
+                { mood: "Sad", emoji: "😔", color: "text-blue-500", bg: "bg-blue-500" },
+                { mood: "Stressed", emoji: "😟", color: "text-amber-500", bg: "bg-amber-500" },
+                { mood: "Angry", emoji: "😡", color: "text-rose-500", bg: "bg-rose-500" },
+                { mood: "Anxious", emoji: "😰", color: "text-violet-500", bg: "bg-violet-500" },
+                { mood: "Tired", emoji: "😴", color: "text-cyan-500", bg: "bg-cyan-500" }
+            ];
+
+            const predefinedActivities = ["Work", "Study", "Exercise", "Reading", "Socializing", "Gaming", "Shopping", "Relaxing", "Family Time", "Meetings"];
+
+            const toggleActivity = (activity) => {
+                if (selectedActivities.includes(activity)) {
+                    setSelectedActivities(selectedActivities.filter(a => a !== activity));
+                } else {
+                    setSelectedActivities([...selectedActivities, activity]);
+                }
+            };
+
+            const addCustomActivity = () => {
+                if (customActivity.trim() && !selectedActivities.includes(customActivity.trim())) {
+                    setSelectedActivities([...selectedActivities, customActivity.trim()]);
+                    setCustomActivity('');
+                }
+            };
+
+            const submitMoodRecord = (e) => {
+                e.preventDefault();
+                const todayStr = new Date().toISOString().split('T')[0];
+
+                // Check if user already checked-in today
+                const existingIndex = moodRecords.findIndex(r => r.user_id === currentUser.id && r.created_at === todayStr);
+
+                const newRecord = {
+                    id: existingIndex !== -1 ? moodRecords[existingIndex].id : moodRecords.length + 1,
+                    user_id: currentUser.id,
+                    mood: selectedMood,
+                    emoji: selectedEmoji,
+                    stress_level: parseInt(stressLevel),
+                    note: moodNote,
+                    activity: selectedActivities,
+                    created_at: todayStr
+                };
+
+                if (existingIndex !== -1) {
+                    const updated = [...moodRecords];
+                    updated[existingIndex] = newRecord;
+                    setMoodRecords(updated);
+                    showToast('Today\'s mood updated!', 'success');
+                } else {
+                    setMoodRecords([...moodRecords, newRecord]);
+                    showToast('Mood checked-in successfully!', 'success');
+                }
+
+                // Reset Checkin form values
+                setMoodNote('');
+                setSelectedActivities([]);
+                setActiveTab('dashboard');
+            };
+
+            const submitJournal = (e) => {
+                e.preventDefault();
+                const todayStr = new Date().toISOString().split('T')[0];
+
+                if (editingJournalId) {
+                    setJournals(journals.map(j => j.id === editingJournalId ? { ...j, title: journalTitle, content: journalContent } : j));
+                    showToast('Journal updated successfully!', 'success');
+                    setEditingJournalId(null);
+                } else {
+                    const newJournal = {
+                        id: journals.length + 1,
+                        user_id: currentUser.id,
+                        title: journalTitle,
+                        content: journalContent,
+                        created_at: todayStr
+                    };
+                    setJournals([...journals, newJournal]);
+                    showToast('New journal added!', 'success');
+                }
+
+                setJournalTitle('');
+                setJournalContent('');
+            };
+
+            const deleteJournal = (id) => {
+                setJournals(journals.filter(j => j.id !== id));
+                showToast('Journal deleted.', 'info');
+            };
+
+            const startEditJournal = (journal) => {
+                setEditingJournalId(journal.id);
+                setJournalTitle(journal.title);
+                setJournalContent(journal.content);
+                // Scroll into view
+                window.scrollTo({ top: 300, behavior: 'smooth' });
+            };
+
+            // Filters & Calculations for logged user
+            const userRecords = moodRecords.filter(r => r.user_id === (currentUser ? currentUser.id : null));
+            const userJournals = journals.filter(j => j.user_id === (currentUser ? currentUser.id : null));
+
+            const totalRecordsCount = userRecords.length;
+            
+            const todayStr = new Date().toISOString().split('T')[0];
+            const todayRecord = userRecords.find(r => r.created_at === todayStr);
+
+            // Calculate Dominant Mood
+            const getDominantMood = () => {
+                if (userRecords.length === 0) return { mood: '-', emoji: '❓' };
+                const counts = {};
+                userRecords.forEach(r => {
+                    counts[r.mood] = (counts[r.mood] || 0) + 1;
+                });
+                let maxMood = '';
+                let maxCount = 0;
+                for (const m in counts) {
+                    if (counts[m] > maxCount) {
+                        maxCount = counts[m];
+                        maxMood = m;
+                    }
+                }
+                const found = moodOptions.find(o => o.mood === maxMood);
+                return found ? { mood: found.mood, emoji: found.emoji } : { mood: '-', emoji: '❓' };
+            };
+
+            // Calculate Stress Average
+            const getAverageStress = () => {
+                if (userRecords.length === 0) return 0;
+                const sum = userRecords.reduce((acc, r) => acc + r.stress_level, 0);
+                return (sum / userRecords.length).toFixed(1);
+            };
+
+            // Badges System
+            const badges = [
+                { id: 'first_step', name: 'First Check-in', desc: 'Logged your very first mood', icon: 'fa-seedling', color: 'text-amber-500 bg-amber-50 dark:bg-amber-950/20', unlocked: userRecords.length >= 1 },
+                { id: 'streak_3', name: 'Mindfulness Trio', desc: 'Logged mood for 3 days', icon: 'fa-fire', color: 'text-orange-500 bg-orange-50 dark:bg-orange-950/20', unlocked: userRecords.length >= 3 },
+                { id: 'writer', name: 'Reflectionist', desc: 'Written at least 2 journals', icon: 'fa-feather', color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/20', unlocked: userJournals.length >= 2 },
+                { id: 'calm', name: 'Deep Peaceful', desc: 'Maintained low stress (<4) average', icon: 'fa-mountain', color: 'text-sky-500 bg-sky-50 dark:bg-sky-950/20', unlocked: userRecords.length >= 3 && parseFloat(getAverageStress()) < 4 }
+            ];
+
+            const getAICounsel = (mood) => {
+                switch(mood) {
+                    case 'Happy':
+                        return {
+                            quote: "Awesome! Happiness is contagious. Spread the positive vibes around you!",
+                            tips: ["Document what made you happy to look back later.", "Express gratitude to someone close today.", "Keep your momentum high and complete a creative task."]
+                        };
+                    case 'Good':
+                        return {
+                            quote: "Glad you are feeling good. Maintaining high energy levels builds perfect resilience.",
+                            tips: ["Do some physical stretching to match your state.", "Plan ahead for your weekly wellness tasks.", "Spend time with family or friends."]
+                        };
+                    case 'Neutral':
+                        return {
+                            quote: "A quiet, balanced day. This is a perfect ground state to reflect and relax.",
+                            tips: ["Write down 3 simple things you are grateful for.", "Read a chapter of a self-care book.", "Prepare a warm herbal tea to sustain this state."]
+                        };
+                    case 'Sad':
+                        return {
+                            quote: "It's completely okay to feel down sometimes. Emotional vulnerability is a human trait.",
+                            tips: ["Listen to gentle acoustic/classical instrumentals.", "Go outdoors for a 10-minute sunlight walk.", "Talk to a reliable friend or counselor about how you feel."]
+                        };
+                    case 'Stressed':
+                        return {
+                            quote: "Stress can clog your focus. It's time to trigger an emergency breathing break.",
+                            tips: ["Try Box Breathing: Inhale 4s, Hold 4s, Exhale 4s, Hold 4s.", "Disconnect from all digital screens for 15 minutes.", "Focus on one singular task at hand and ignore the clutter."]
+                        };
+                    case 'Angry':
+                        return {
+                            quote: "Anger is an overflow of energy. Cool down before acting to safeguard your peace.",
+                            tips: ["Splash your face with cold water immediately.", "Write your raw feelings down in a journal, then delete or shred it.", "Walk away from the source for a 10-minute physical cooldown."]
+                        };
+                    case 'Anxious':
+                        return {
+                            quote: "Anxiety is a projection of future uncertainties. Root yourself back into the present moment.",
+                            tips: ["Practice the 5-4-3-2-1 sensory grounding method.", "Remind yourself: 'I am safe in this present moment.'", "Sip cold ice water slowly."]
+                        };
+                    case 'Tired':
+                        return {
+                            quote: "Fatigue is your body's request for renewal. Give yourself permission to disconnect.",
+                            tips: ["Take a 20-minute power nap.", "Hydrate well; dehydration resembles tiredness.", "Dim your bedroom lights and sleep early tonight."]
+                        };
+                    default:
+                        return {
+                            quote: "Every emotion is a temporary cloud in the vast sky of your mind.",
+                            tips: ["Track your mood daily to build emotional self-awareness.", "Join support communities to share insights.", "Begin journaling today."]
+                        };
+                }
+            };
+
+            const currentAICounsel = todayRecord ? getAICounsel(todayRecord.mood) : getAICounsel('default');
+
+            const handleSendChatMessage = () => {
+                if (!userInputChat.trim()) return;
+
+                const userMsg = { sender: 'user', text: userInputChat, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) };
+                setChatMessages(prev => [...prev, userMsg]);
+                setUserInputChat('');
+                setIsChatTyping(true);
+
+                // Simulate AI response based on keywords
+                setTimeout(() => {
+                    let aiResponse = "I hear you. Every emotion you experience is valid. Sharing how you feel is the first step towards healing.";
+                    const lowerInput = userInputChat.toLowerCase();
+
+                    if (lowerInput.includes('stress') || lowerInput.includes('pressure') || lowerInput.includes('penat')) {
+                        aiResponse = "Stress can feel suffocating. Try focusing on your breath right now. Inhale deeply for 4 seconds, hold, and release. Remember, you don't have to carry the weight of the entire world today.";
+                    } else if (lowerInput.includes('sad') || lowerInput.includes('depressed') || lowerInput.includes('sedih')) {
+                        aiResponse = "I'm so sorry you're feeling this way. Sadness can make us feel isolated, but you're not alone. What's one small thing you can do for yourself right now? Maybe getting a glass of water or listening to soft music?";
+                    } else if (lowerInput.includes('happy') || lowerInput.includes('glad') || lowerInput.includes('gembira')) {
+                        aiResponse = "That's wonderful! Happiness is a beautiful state. Keep that positive momentum, write down this moment in your MoodMate journal to anchor this beautiful memory.";
+                    } else if (lowerInput.includes('anxious') || lowerInput.includes('panic') || lowerInput.includes('takut')) {
+                        aiResponse = "Anxiety is highly challenging. Try grounding yourself: focus on 3 things you can see in your room right now, and feel the weight of your feet firmly touching the floor. You are safe.";
+                    } else if (lowerInput.includes('help') || lowerInput.includes('tips')) {
+                        aiResponse = "Sure! I can help you with: 1. Deep breathing exercises, 2. Journaling prompts, 3. Stress reduction habits, or 4. Just being a quiet listener for you.";
+                    }
+
+                    const aiMsg = { sender: 'ai', text: aiResponse, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) };
+                    setChatMessages(prev => [...prev, aiMsg]);
+                    setIsChatTyping(false);
+                }, 1500);
+            };
+
+            const renderCharts = () => {
+                // Prepare Chart 1: Line Chart (Stress trend over the last 7 records)
+                const last7Records = [...userRecords].sort((a,b) => new Date(a.created_at) - new Date(b.created_at)).slice(-7);
+                const labels7 = last7Records.map(r => r.created_at.split('-').slice(1).join('/'));
+                const stressData7 = last7Records.map(r => r.stress_level);
+
+                if (trendChartRef.current) {
+                    const ctx = trendChartRef.current.getContext('2d');
+                    if (window.trendChartInstance) window.trendChartInstance.destroy();
+                    window.trendChartInstance = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels7.length > 0 ? labels7 : ['No data'],
+                            datasets: [{
+                                label: 'Stress Level (1-10)',
+                                data: stressData7.length > 0 ? stressData7 : [0],
+                                borderColor: '#4a90e2',
+                                backgroundColor: 'rgba(74, 144, 226, 0.1)',
+                                fill: true,
+                                tension: 0.3,
+                                borderWidth: 3
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: { min: 1, max: 10, ticks: { stepSize: 1 } }
+                            }
+                        }
+                    });
+                }
+
+                // Prepare Chart 2: Doughnut Chart (Mood Distribution)
+                const moodCounts = {};
+                userRecords.forEach(r => {
+                    moodCounts[r.mood] = (moodCounts[r.mood] || 0) + 1;
+                });
+                const labelsMood = Object.keys(moodCounts);
+                const dataMood = Object.values(moodCounts);
+                const colorsMood = labelsMood.map(l => {
+                    const found = moodOptions.find(o => o.mood === l);
+                    return found ? getHexColorOfMood(found.mood) : '#cbd5e1';
+                });
+
+                if (distributionChartRef.current) {
+                    const ctx = distributionChartRef.current.getContext('2d');
+                    if (window.distributionChartInstance) window.distributionChartInstance.destroy();
+                    window.distributionChartInstance = new Chart(ctx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: labelsMood.length > 0 ? labelsMood : ['No Data'],
+                            datasets: [{
+                                data: dataMood.length > 0 ? dataMood : [1],
+                                backgroundColor: colorsMood.length > 0 ? colorsMood : ['#cbd5e1'],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { position: 'bottom' }
+                            }
+                        }
+                    });
+                }
+
+                // Prepare Chart 3: Bar Chart (Averages per Mood type)
+                const stressAveragesByMood = {};
+                const moodCountForAverage = {};
+                userRecords.forEach(r => {
+                    stressAveragesByMood[r.mood] = (stressAveragesByMood[r.mood] || 0) + r.stress_level;
+                    moodCountForAverage[r.mood] = (moodCountForAverage[r.mood] || 0) + 1;
+                });
+                const labelsAverage = Object.keys(stressAveragesByMood);
+                const dataAverage = labelsAverage.map(l => (stressAveragesByMood[l] / moodCountForAverage[l]).toFixed(1));
+
+                if (stressChartRef.current) {
+                    const ctx = stressChartRef.current.getContext('2d');
+                    if (window.stressChartInstance) window.stressChartInstance.destroy();
+                    window.stressChartInstance = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: labelsAverage.length > 0 ? labelsAverage : ['No Data'],
+                            datasets: [{
+                                label: 'Avg Stress Level',
+                                data: dataAverage.length > 0 ? dataAverage : [0],
+                                backgroundColor: '#2ecc71',
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: { min: 1, max: 10 }
+                            }
+                        }
+                    });
+                }
+            };
+
+            const getHexColorOfMood = (mood) => {
+                const colors = {
+                    Happy: '#2ecc71',
+                    Good: '#34d399',
+                    Neutral: '#94a3b8',
+                    Sad: '#3b82f6',
+                    Stressed: '#f59e0b',
+                    Angry: '#f43f5e',
+                    Anxious: '#8b5cf6',
+                    Tired: '#06b6d4'
+                };
+                return colors[mood] || '#cbd5e1';
+            };
+
+            const handlePrintReport = () => {
+                window.print();
+            };
+
+            // Calendar dates calculation
+            const getDaysInMonthList = () => {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = now.getMonth(); // June is 5 in zero-indexed
+
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const days = [];
+                for(let i = 1; i <= daysInMonth; i++) {
+                    const dateStr = `${year}-${String(month+1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                    const record = userRecords.find(r => r.created_at === dateStr);
+                    days.push({
+                        dayNum: i,
+                        dateStr,
+                        record
+                    });
+                }
+                return days;
+            };
+
+            const calendarDays = getDaysInMonthList();
+
+            return (
+                <div class="flex flex-col min-h-screen">
+                    
+                    {/* TOAST SYSTEM */}
+                    {toast.show && (
+                        <div class="fixed top-5 right-5 z-50 flex items-center p-4 rounded-xl shadow-lg border text-white transition-all duration-300 transform translate-y-0 bg-slate-900 border-slate-700">
+                            <span class="mr-3 text-lg">
+                                {toast.type === 'success' ? '🟢' : toast.type === 'error' ? '🔴' : '🔵'}
+                            </span>
+                            <span class="font-medium">{toast.message}</span>
+                        </div>
+                    )}
+
+                    {/* SMART REMINDER MODAL */}
+                    {currentUser && showReminder && (
+                        <div class="no-print bg-gradient-to-r from-brand-blue to-brand-green text-white py-3 px-4 shadow-md flex justify-between items-center z-40 transition-all duration-300">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-bell animate-bounce"></i>
+                                <span class="font-medium text-sm md:text-base">
+                                    Reminder: Have you logged your mood for today? Mindful reflection takes only 10 seconds!
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button onClick={() => setActiveTab('checkin')} class="bg-white text-brand-blue font-bold text-xs px-3 py-1.5 rounded-full hover:bg-slate-100 transition shadow">
+                                    Check-In Now
+                                </button>
+                                <button onClick={() => setShowReminder(false)} class="text-white hover:text-slate-200 transition">
+                                    <i class="fa-solid fa-xmark text-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* MAIN APPLICATION HEADER */}
+                    <header class="no-print sticky top-0 z-30 w-full glass dark:bg-brand-darkCard/80 border-b border-slate-200 dark:border-slate-800 transition shadow-sm">
+                        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                            
+                            <div class="flex items-center gap-2 cursor-pointer" onClick={() => setActiveTab('dashboard')}>
+                                <div class="bg-brand-blue p-2 rounded-xl text-white shadow flex items-center justify-content-center">
+                                    <i class="fa-solid fa-heart-pulse text-xl"></i>
+                                </div>
+                                <span class="text-2xl font-bold font-fredoka bg-gradient-to-r from-brand-blue to-brand-green bg-clip-text text-transparent">
+                                    MoodMate
+                                </span>
+                            </div>
+
+                            {/* LIGHT/DARK MODE & PROFILE DIRECT ACTIONS */}
+                            <div class="flex items-center gap-4">
+                                <button 
+                                    onClick={() => setDarkMode(!darkMode)}
+                                    class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"
+                                    title="Toggle Light/Dark Theme"
+                                >
+                                    <i class={`fa-solid ${darkMode ? 'fa-sun' : 'fa-moon'} text-lg`}></i>
+                                </button>
+
+                                <div class="flex items-center gap-2">
+                                    <div 
+                                        onClick={() => setActiveTab('profile')}
+                                        class="w-10 h-10 rounded-full bg-brand-blue/10 dark:bg-brand-blue/20 text-brand-blue flex items-center justify-center font-bold text-lg border border-brand-blue/20 cursor-pointer hover:scale-105 transition shadow-sm"
+                                        title="Profile settings"
+                                    >
+                                        {currentUser.name.charAt(0).toUpperCase()}
+                                    </div>
+                                    <span class="hidden md:inline-block text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                        {currentUser.name}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* MAIN PAGE WRAPPER */}
+                    <div class="flex-1 flex flex-col md:flex-row max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 gap-6">
+                        
+                        {/* SIDEBAR NAVIGATION */}
+                        <aside class="no-print w-full md:w-64 flex flex-col gap-2">
+                            <button 
+                                onClick={() => setActiveTab('dashboard')} 
+                                class={`flex items-center gap-3 px-4 py-3.5 rounded-2xl font-medium text-sm transition ${activeTab === 'dashboard' ? 'bg-brand-blue text-white shadow-md' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                            >
+                                <i class="fa-solid fa-chart-pie text-lg"></i>
+                                Smart Dashboard
+                            </button>
+                            <button 
+                                onClick={() => setActiveTab('checkin')} 
+                                class={`flex items-center gap-3 px-4 py-3.5 rounded-2xl font-medium text-sm transition ${activeTab === 'checkin' ? 'bg-brand-blue text-white shadow-md' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                            >
+                                <i class="fa-solid fa-plus-circle text-lg"></i>
+                                Mood Check-In
+                            </button>
+                            <button 
+                                onClick={() => setActiveTab('journal')} 
+                                class={`flex items-center gap-3 px-4 py-3.5 rounded-2xl font-medium text-sm transition ${activeTab === 'journal' ? 'bg-brand-blue text-white shadow-md' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                            >
+                                <i class="fa-solid fa-feather text-lg"></i>
+                                Mood Journal
+                            </button>
+                            <button 
+                                onClick={() => setActiveTab('analytics')} 
+                                class={`flex items-center gap-3 px-4 py-3.5 rounded-2xl font-medium text-sm transition ${activeTab === 'analytics' ? 'bg-brand-blue text-white shadow-md' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                            >
+                                <i class="fa-solid fa-chart-line text-lg"></i>
+                                Mood Analytics
+                            </button>
+                            <button 
+                                onClick={() => setActiveTab('assistant')} 
+                                class={`flex items-center gap-3 px-4 py-3.5 rounded-2xl font-medium text-sm transition ${activeTab === 'assistant' ? 'bg-brand-blue text-white shadow-md' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                            >
+                                <i class="fa-solid fa-robot text-lg animate-pulse"></i>
+                                AI Assistant Chat
+                            </button>
+                            <button 
+                                onClick={() => setActiveTab('profile')} 
+                                class={`flex items-center gap-3 px-4 py-3.5 rounded-2xl font-medium text-sm transition ${activeTab === 'profile' ? 'bg-brand-blue text-white shadow-md' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                            >
+                                <i class="fa-solid fa-user-gear text-lg"></i>
+                                User Profile Settings
+                            </button>
+                        </aside>
+
+                        {/* MAIN ACTIVE VIEWPORT CONTAINER */}
+                        <main class="flex-1 print-full">
+                                
+                                {/* 1. VIEWPORT: DASHBOARD */}
+                                {activeTab === 'dashboard' && (
+                                    <div class="flex flex-col gap-6 animate-fadeIn">
+                                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                            <div>
+                                                <h1 class="text-3xl font-bold">Hello, {currentUser.name}! 👋</h1>
+                                                <p class="text-slate-500 dark:text-slate-400">Here's your mindful health reflection for today.</p>
+                                            </div>
+                                            <button 
+                                                onClick={() => setActiveTab('checkin')}
+                                                class="no-print bg-gradient-to-r from-brand-blue to-brand-green text-white font-bold py-3 px-6 rounded-2xl shadow hover:scale-[1.02] transition"
+                                            >
+                                                <i class="fa-solid fa-plus-circle mr-1.5"></i>
+                                                Check-In Today's Mood
+                                            </button>
+                                        </div>
+
+                                        {/* CORE METRICS AND STATS WIDGETS */}
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                            <div class="glass p-5 rounded-3xl shadow-sm flex items-center justify-between">
+                                                <div>
+                                                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Today's Check-in</p>
+                                                    <h3 class="text-2xl font-bold mt-1">
+                                                        {todayRecord ? `${todayRecord.emoji} ${todayRecord.mood}` : 'Not Checked'}
+                                                    </h3>
+                                                </div>
+                                                <div class="p-3 bg-brand-blue/10 rounded-2xl text-brand-blue text-2xl">
+                                                    <i class="fa-solid fa-calendar-check"></i>
+                                                </div>
+                                            </div>
+
+                                            <div class="glass p-5 rounded-3xl shadow-sm flex items-center justify-between">
+                                                <div>
+                                                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Records</p>
+                                                    <h3 class="text-3xl font-bold mt-1 font-fredoka">{totalRecordsCount}</h3>
+                                                </div>
+                                                <div class="p-3 bg-brand-green/10 rounded-2xl text-brand-green text-2xl">
+                                                    <i class="fa-solid fa-database"></i>
+                                                </div>
+                                            </div>
+
+                                            <div class="glass p-5 rounded-3xl shadow-sm flex items-center justify-between">
+                                                <div>
+                                                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Dominant Mood</p>
+                                                    <h3 class="text-2xl font-bold mt-1">
+                                                        {getDominantMood().emoji} {getDominantMood().mood}
+                                                    </h3>
+                                                </div>
+                                                <div class="p-3 bg-purple-100 dark:bg-purple-950/30 rounded-2xl text-purple-600 text-2xl">
+                                                    <i class="fa-solid fa-crown"></i>
+                                                </div>
+                                            </div>
+
+                                            <div class="glass p-5 rounded-3xl shadow-sm flex items-center justify-between">
+                                                <div>
+                                                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Avg Stress Level</p>
+                                                    <h3 class="text-3xl font-bold mt-1 font-fredoka">
+                                                        {getAverageStress()}/10
+                                                    </h3>
+                                                </div>
+                                                <div class="p-3 bg-rose-100 dark:bg-rose-950/30 rounded-2xl text-rose-500 text-2xl">
+                                                    <i class="fa-solid fa-gauge-high"></i>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* INSPIRATIONAL QUOTES & AI WELLNESS ADVICES */}
+                                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                            <div class="lg:col-span-2 glass p-6 rounded-3xl shadow-sm flex flex-col justify-between relative overflow-hidden bg-gradient-to-tr from-sky-500/10 to-emerald-500/10">
+                                                <div class="relative z-10">
+                                                    <span class="text-xs font-semibold bg-brand-blue/10 text-brand-blue px-3 py-1 rounded-full">Daily Affirmation</span>
+                                                    <h2 class="text-xl md:text-2xl font-bold mt-3 leading-relaxed">
+                                                        "{quotes[Math.floor((new Date().getDate()) % quotes.length)]}"
+                                                    </h2>
+                                                </div>
+                                                <div class="mt-6 flex items-center gap-3 text-slate-500 dark:text-slate-400 text-sm">
+                                                    <i class="fa-solid fa-quote-left text-brand-blue text-xl"></i>
+                                                    <span>Reflect on this affirmation to secure mindful peace today.</span>
+                                                </div>
+                                            </div>
+
+                                            {/* AI COUNSEL WIDGET */}
+                                            <div class="glass p-6 rounded-3xl shadow-sm flex flex-col justify-between border-l-4 border-l-brand-green">
+                                                <div>
+                                                    <h3 class="text-lg font-bold flex items-center gap-2">
+                                                        <i class="fa-solid fa-wand-magic-sparkles text-brand-green"></i>
+                                                        AI Healing Advice
+                                                    </h3>
+                                                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-2 italic">
+                                                        "{currentAICounsel.quote}"
+                                                    </p>
+                                                    <h4 class="text-xs font-bold uppercase text-slate-400 mt-4 tracking-wider">Recommended Rituals:</h4>
+                                                    <ul class="mt-2 space-y-2 text-sm">
+                                                        {currentAICounsel.tips.map((tip, idx) => (
+                                                            <li key={idx} class="flex items-start gap-2">
+                                                                <span class="text-brand-green font-bold">•</span>
+                                                                <span>{tip}</span>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                                <button 
+                                                    onClick={() => setActiveTab('assistant')} 
+                                                    class="mt-4 text-xs font-bold text-brand-blue hover:underline flex items-center gap-1"
+                                                >
+                                                    Talk to AI Assistant <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {/* MOOD CALENDAR VIEW */}
+                                        <div class="glass p-6 rounded-3xl shadow-sm">
+                                            <div class="flex justify-between items-center mb-4">
+                                                <div>
+                                                    <h3 class="text-lg font-bold">Mood Calendar</h3>
+                                                    <p class="text-xs text-slate-400">Monthly spread of your tracked feelings.</p>
+                                                </div>
+                                                <span class="text-sm font-semibold text-brand-blue">
+                                                    {new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}
+                                                </span>
+                                            </div>
+                                            <div class="grid grid-cols-7 gap-2 text-center text-xs font-bold text-slate-400 uppercase tracking-wider border-b pb-2">
+                                                <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                                            </div>
+                                            
+                                            {/* Dummy offset for day start */}
+                                            <div class="grid grid-cols-7 gap-2 mt-2">
+                                                {/* June 2026 starts on Monday (index 1 of offset) */}
+                                                <div class="h-12 bg-transparent"></div> 
+                                                
+                                                {calendarDays.map((day, idx) => (
+                                                    <div 
+                                                        key={idx} 
+                                                        class={`h-12 flex flex-col justify-between p-1 rounded-xl transition cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 border ${day.record ? 'border-brand-blue/30 bg-brand-blue/5' : 'border-slate-100 dark:border-slate-800'}`}
+                                                    >
+                                                        <span class="text-[10px] text-slate-400 text-left leading-none font-bold">{day.dayNum}</span>
+                                                        {day.record ? (
+                                                            <span class="text-lg self-center leading-none" title={`${day.record.mood}: ${day.record.note}`}>{day.record.emoji}</span>
+                                                        ) : (
+                                                            <span class="text-[8px] text-slate-300 dark:text-slate-700 self-center">None</span>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* BADGES / GAMIFICATION SYSTEM */}
+                                        <div class="glass p-6 rounded-3xl shadow-sm">
+                                            <h3 class="text-lg font-bold mb-1">Your Mindfulness Achievements</h3>
+                                            <p class="text-xs text-slate-400 mb-4">Consistency builds lasting healthy habits.</p>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                                {badges.map(b => (
+                                                    <div 
+                                                        key={b.id} 
+                                                        class={`p-4 rounded-2xl flex items-center gap-3 border transition ${b.unlocked ? 'border-brand-green/20 bg-brand-green/5' : 'border-slate-100 dark:border-slate-800 opacity-60'}`}
+                                                    >
+                                                        <div class={`p-3 rounded-xl text-xl ${b.unlocked ? b.color : 'bg-slate-100 text-slate-400 dark:bg-slate-800'}`}>
+                                                            <i class={`fa-solid ${b.icon}`}></i>
+                                                        </div>
+                                                        <div>
+                                                            <h4 class="font-bold text-sm">{b.name}</h4>
+                                                            <p class="text-xs text-slate-400">{b.desc}</p>
+                                                            {b.unlocked ? (
+                                                                <span class="text-[10px] font-bold text-brand-green flex items-center gap-1 mt-1">
+                                                                    <i class="fa-solid fa-circle-check"></i> Unlocked
+                                                                </span>
+                                                            ) : (
+                                                                <span class="text-[10px] font-bold text-slate-400 flex items-center gap-1 mt-1">
+                                                                    <i class="fa-solid fa-lock"></i> Locked
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* 2. VIEWPORT: MOOD CHECK-IN */}
+                                {activeTab === 'checkin' && (
+                                    <div class="animate-fadeIn glass p-6 md:p-8 rounded-3xl shadow-sm">
+                                        <h1 class="text-3xl font-bold font-fredoka">Daily Mood Check-In</h1>
+                                        <p class="text-slate-500 dark:text-slate-400 mt-1">Log your feelings and habits daily to construct high-quality emotional insights.</p>
+                                        
+                                        <form onSubmit={submitMoodRecord} class="mt-8 flex flex-col gap-6">
+                                            
+                                            {/* Emoji selectors */}
+                                            <div>
+                                                <h4 class="font-bold text-slate-700 dark:text-slate-300 mb-3">1. Select your primary mood:</h4>
+                                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                                    {moodOptions.map(opt => (
+                                                        <div 
+                                                            key={opt.mood}
+                                                            onClick={() => { setSelectedMood(opt.mood); setSelectedEmoji(opt.emoji); }}
+                                                            class={`p-4 rounded-2xl border text-center cursor-pointer transition transform hover:scale-105 ${selectedMood === opt.mood ? 'border-brand-blue bg-brand-blue/10 shadow-sm' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
+                                                        >
+                                                            <span class="text-3xl">{opt.emoji}</span>
+                                                            <span class="block text-sm font-semibold mt-1">{opt.mood}</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+
+                                            {/* Stress Level 1-10 Slider */}
+                                            <div>
+                                                <div class="flex justify-between items-center mb-2">
+                                                    <h4 class="font-bold text-slate-700 dark:text-slate-300">2. Stress Level:</h4>
+                                                    <span class="font-bold text-brand-blue text-lg font-fredoka">{stressLevel} / 10</span>
+                                                </div>
+                                                <input 
+                                                    type="range" 
+                                                    min="1" 
+                                                    max="10" 
+                                                    value={stressLevel}
+                                                    onChange={(e) => setStressLevel(e.target.value)}
+                                                    class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-brand-blue"
+                                                />
+                                                <div class="flex justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1.5">
+                                                    <span>Very Calm</span>
+                                                    <span>Moderate Stress</span>
+                                                    <span>High Burnout</span>
+                                                </div>
+                                            </div>
+
+                                            {/* Predefined Habit & Activity tags */}
+                                            <div>
+                                                <h4 class="font-bold text-slate-700 dark:text-slate-300 mb-3">3. Activities done today:</h4>
+                                                <div class="flex flex-wrap gap-2">
+                                                    {predefinedActivities.map(act => (
+                                                        <span 
+                                                            key={act}
+                                                            onClick={() => toggleActivity(act)}
+                                                            class={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer border transition ${selectedActivities.includes(act) ? 'bg-brand-green/15 border-brand-green text-brand-green' : 'border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                                                        >
+                                                            {act}
+                                                        </span>
+                                                    ))}
+                                                </div>
+
+                                                <div class="flex gap-2 mt-3 max-w-sm">
+                                                    <input 
+                                                        type="text" 
+                                                        placeholder="Custom activity..." 
+                                                        value={customActivity}
+                                                        onChange={(e) => setCustomActivity(e.target.value)}
+                                                        class="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-brand-blue"
+                                                    />
+                                                    <button 
+                                                        type="button" 
+                                                        onClick={addCustomActivity}
+                                                        class="bg-brand-blue text-white px-4 rounded-xl text-sm font-semibold hover:bg-opacity-90 transition"
+                                                    >
+                                                        Add
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {/* Note textarea */}
+                                            <div>
+                                                <h4 class="font-bold text-slate-700 dark:text-slate-300 mb-2">4. Add daily note:</h4>
+                                                <textarea 
+                                                    rows="3" 
+                                                    placeholder="Express your raw thoughts or mention key events..."
+                                                    value={moodNote}
+                                                    onChange={(e) => setMoodNote(e.target.value)}
+                                                    class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-sm focus:outline-none focus:border-brand-blue"
+                                                ></textarea>
+                                            </div>
+
+                                            <button 
+                                                type="submit"
+                                                class="bg-gradient-to-r from-brand-blue to-brand-green text-white font-bold py-3.5 px-6 rounded-2xl hover:shadow-lg transition text-center"
+                                            >
+                                                Save Daily Reflection
+                                            </button>
+                                        </form>
+                                    </div>
+                                )}
+
+                                {/* 3. VIEWPORT: JOURNAL */}
+                                {activeTab === 'journal' && (
+                                    <div class="flex flex-col gap-6 animate-fadeIn">
+                                        <div class="glass p-6 md:p-8 rounded-3xl shadow-sm">
+                                            <h1 class="text-3xl font-bold font-fredoka">
+                                                {editingJournalId ? 'Update Reflection Journal' : 'Write Journal Entry'}
+                                            </h1>
+                                            <p class="text-slate-500 dark:text-slate-400 mt-1">
+                                                Writing down reflections acts as physical emotional release. Release your worries today.
+                                            </p>
+                                            
+                                            <form onSubmit={submitJournal} class="mt-6 flex flex-col gap-4">
+                                                <div class="flex flex-col gap-1.5">
+                                                    <label class="text-xs font-bold uppercase text-slate-400 tracking-wider">Journal Title</label>
+                                                    <input 
+                                                        type="text" 
+                                                        placeholder="Name your reflection moment..." 
+                                                        value={journalTitle}
+                                                        onChange={(e) => setJournalTitle(e.target.value)}
+                                                        required
+                                                        class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-blue"
+                                                    />
+                                                </div>
+
+                                                <div class="flex flex-col gap-1.5">
+                                                    <label class="text-xs font-bold uppercase text-slate-400 tracking-wider">Your Inner Thoughts</label>
+                                                    <textarea 
+                                                        rows="5" 
+                                                        placeholder="Let your raw feelings drift out, write everything without censoring..."
+                                                        value={journalContent}
+                                                        onChange={(e) => setJournalContent(e.target.value)}
+                                                        required
+                                                        class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 text-sm focus:outline-none focus:border-brand-blue"
+                                                    ></textarea>
+                                                </div>
+
+                                                <div class="flex justify-end gap-2">
+                                                    {editingJournalId && (
+                                                        <button 
+                                                            type="button" 
+                                                            onClick={() => { setEditingJournalId(null); setJournalTitle(''); setJournalContent(''); }}
+                                                            class="bg-slate-200 text-slate-700 font-semibold px-4 py-2.5 rounded-xl text-sm"
+                                                        >
+                                                            Cancel
+                                                        </button>
+                                                    )}
+                                                    <button 
+                                                        type="submit" 
+                                                        class="bg-brand-blue text-white font-bold px-6 py-2.5 rounded-xl text-sm hover:bg-opacity-90 transition"
+                                                    >
+                                                        {editingJournalId ? 'Save Edits' : 'Publish Journal Entry'}
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        </div>
+
+                                        {/* JOURNAL ARCHIVES LIST */}
+                                        <div class="glass p-6 md:p-8 rounded-3xl shadow-sm">
+                                            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                                                <div>
+                                                    <h3 class="text-xl font-bold">Reflective Journal Log</h3>
+                                                    <p class="text-xs text-slate-400">Search and read your mental growth diaries.</p>
+                                                </div>
+                                                <div class="flex items-center gap-2 w-full sm:w-auto">
+                                                    <span class="text-xs text-slate-400">Search by Date:</span>
+                                                    <input 
+                                                        type="date" 
+                                                        value={searchJournalDate}
+                                                        onChange={(e) => setSearchJournalDate(e.target.value)}
+                                                        class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-600 focus:outline-none focus:border-brand-blue"
+                                                    />
+                                                    {searchJournalDate && (
+                                                        <button onClick={() => setSearchJournalDate('')} class="text-rose-500 hover:underline text-xs">Clear</button>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            {/* Filtering Journals logic */}
+                                            {(() => {
+                                                const filteredJournals = searchJournalDate 
+                                                    ? userJournals.filter(j => j.created_at === searchJournalDate)
+                                                    : userJournals;
+
+                                                if (filteredJournals.length === 0) {
+                                                    return (
+                                                        <div class="text-center py-8 text-slate-400">
+                                                            <i class="fa-solid fa-feather-pointed text-4xl mb-2 text-slate-300"></i>
+                                                            <p class="text-sm">No journal entries found matching filters.</p>
+                                                        </div>
+                                                    );
+                                                }
+
+                                                return (
+                                                    <div class="flex flex-col gap-4">
+                                                        {filteredJournals.map(journal => (
+                                                            <div key={journal.id} class="p-5 rounded-2xl border border-slate-100 dark:border-slate-850 bg-slate-50/50 dark:bg-slate-900/30 flex flex-col justify-between gap-3">
+                                                                <div class="flex justify-between items-start gap-4">
+                                                                    <div>
+                                                                        <h4 class="font-bold text-base text-slate-800 dark:text-slate-100">{journal.title}</h4>
+                                                                        <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">{new Date(journal.created_at).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                                                                    </div>
+                                                                    <div class="flex gap-2">
+                                                                        <button 
+                                                                            onClick={() => startEditJournal(journal)}
+                                                                            class="p-1.5 text-brand-blue hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition"
+                                                                            title="Edit journal"
+                                                                        >
+                                                                            <i class="fa-solid fa-pen-to-square"></i>
+                                                                        </button>
+                                                                        <button 
+                                                                            onClick={() => deleteJournal(journal.id)}
+                                                                            class="p-1.5 text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition"
+                                                                            title="Delete journal"
+                                                                        >
+                                                                            <i class="fa-solid fa-trash-can"></i>
+                                                                        </button>
+                                                                    </div>
+                                                                </div>
+                                                                <p class="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                                                                    {journal.content}
+                                                                </p>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                );
+                                            })()}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* 4. VIEWPORT: ANALYTICS */}
+                                {activeTab === 'analytics' && (
+                                    <div class="flex flex-col gap-6 animate-fadeIn">
+                                        <div class="glass p-6 md:p-8 rounded-3xl shadow-sm">
+                                            <div class="flex justify-between items-center mb-2">
+                                                <div>
+                                                    <h1 class="text-3xl font-bold font-fredoka">Emotional Deep Dive</h1>
+                                                    <p class="text-slate-500 dark:text-slate-400">Identify stress spikes, dominant state triggers, and health trends.</p>
+                                                </div>
+                                                <button 
+                                                    onClick={handlePrintReport}
+                                                    class="no-print bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold py-2 px-4 rounded-xl text-xs hover:bg-opacity-85 transition flex items-center gap-1.5"
+                                                >
+                                                    <i class="fa-solid fa-file-pdf text-red-500"></i>
+                                                    Export PDF Report
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {/* CHARTS CONTAINER */}
+                                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                            <div class="glass p-5 rounded-3xl shadow-sm">
+                                                <h4 class="font-bold text-sm text-slate-700 dark:text-slate-300 mb-4">7-Days Stress Level Progression</h4>
+                                                <div class="h-64 relative">
+                                                    <canvas ref={trendChartRef}></canvas>
+                                                </div>
+                                            </div>
+
+                                            <div class="glass p-5 rounded-3xl shadow-sm flex flex-col justify-between">
+                                                <h4 class="font-bold text-sm text-slate-700 dark:text-slate-300 mb-4">Emotions Share Percentage</h4>
+                                                <div class="h-64 relative">
+                                                    <canvas ref={distributionChartRef}></canvas>
+                                                </div>
+                                            </div>
+
+                                            <div class="glass p-5 rounded-3xl shadow-sm lg:col-span-2">
+                                                <h4 class="font-bold text-sm text-slate-700 dark:text-slate-300 mb-4">Average Stress by Mood Type</h4>
+                                                <div class="h-64 relative">
+                                                    <canvas ref={stressChartRef}></canvas>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* ANALYTICS CONCLUSION SHEET */}
+                                        <div class="glass p-6 rounded-3xl shadow-sm border-l-4 border-l-brand-blue">
+                                            <h3 class="font-bold text-lg flex items-center gap-2">
+                                                <i class="fa-solid fa-calculator text-brand-blue"></i>
+                                                Synthesized Emotional Balance Sheet
+                                            </h3>
+                                            <p class="text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+                                                Based on the logged stress averages of <span class="font-bold text-brand-blue">{getAverageStress()}/10</span> across <span class="font-bold text-brand-green">{totalRecordsCount} distinct checks</span>, your primary focus is keeping a stable calm baseline.
+                                            </p>
+                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                                <div class="bg-slate-100 dark:bg-slate-900/40 p-3 rounded-xl flex flex-col gap-1">
+                                                    <span>💡 Recommendation:</span>
+                                                    <p class="font-normal text-slate-600 dark:text-slate-300">Maintain a morning walk ritual to bolster serotonin and naturally downregulate stress markers before clocking in for work.</p>
+                                                </div>
+                                                <div class="bg-slate-100 dark:bg-slate-900/40 p-3 rounded-xl flex flex-col gap-1">
+                                                    <span>⚡ Trigger Watch:</span>
+                                                    <p class="font-normal text-slate-600 dark:text-slate-300">Stress tends to index upwards when more than 3 'Work' activities or 'Meetings' are logged on the same calendar day.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* 5. VIEWPORT: AI ASSISTANT CHAT */}
+                                {activeTab === 'assistant' && (
+                                    <div class="animate-fadeIn glass rounded-3xl shadow-sm flex flex-col h-[600px]">
+                                        
+                                        {/* Chat Header */}
+                                        <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3">
+                                            <div class="w-10 h-10 rounded-2xl bg-brand-green/10 text-brand-green flex items-center justify-center text-xl">
+                                                <i class="fa-solid fa-robot animate-bounce"></i>
+                                            </div>
+                                            <div>
+                                                <h3 class="font-bold">MoodMate Spark Assistant</h3>
+                                                <span class="text-[10px] text-brand-green font-bold flex items-center gap-1">
+                                                    <span class="inline-block w-2 h-2 bg-brand-green rounded-full animate-ping"></span> 
+                                                    Cognitive AI Support Online
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {/* Chat Messages Body */}
+                                        <div class="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+                                            {chatMessages.map((msg, idx) => (
+                                                <div 
+                                                    key={idx} 
+                                                    class={`flex flex-col max-w-[80%] ${msg.sender === 'user' ? 'self-end items-end' : 'self-start items-start'}`}
+                                                >
+                                                    <div 
+                                                        class={`p-4 rounded-2xl text-sm leading-relaxed ${msg.sender === 'user' ? 'bg-brand-blue text-white rounded-tr-none' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-tl-none'}`}
+                                                    >
+                                                        {msg.text}
+                                                    </div>
+                                                    <span class="text-[8px] text-slate-400 font-semibold mt-1">{msg.time}</span>
+                                                </div>
+                                            ))}
+                                            
+                                            {isChatTyping && (
+                                                <div class="self-start flex items-center gap-1.5 p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs text-slate-400">
+                                                    <span class="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce"></span>
+                                                    <span class="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-75"></span>
+                                                    <span class="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-150"></span>
+                                                    <span>Spark is thinking...</span>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Chat Input Bar */}
+                                        <div class="p-4 border-t border-slate-100 dark:border-slate-800 flex gap-2">
+                                            <input 
+                                                type="text" 
+                                                placeholder="Tell Spark how you are feeling... e.g., 'I feel extremely stressed out today...'"
+                                                value={userInputChat}
+                                                onChange={(e) => setUserInputChat(e.target.value)}
+                                                onKeyDown={(e) => { if (e.key === 'Enter') handleSendChatMessage(); }}
+                                                class="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 text-sm focus:outline-none focus:border-brand-blue"
+                                            />
+                                            <button 
+                                                onClick={handleSendChatMessage}
+                                                class="bg-brand-blue text-white p-3.5 rounded-xl hover:bg-opacity-90 transition flex items-center justify-content-center"
+                                            >
+                                                <i class="fa-solid fa-paper-plane"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* 6. VIEWPORT: USER PROFILE */}
+                                {activeTab === 'profile' && (
+                                    <div class="animate-fadeIn glass p-6 md:p-8 rounded-3xl shadow-sm max-w-xl mx-auto">
+                                        <h1 class="text-3xl font-bold font-fredoka">Account Configuration</h1>
+                                        <p class="text-slate-500 dark:text-slate-400 mt-1">Manage your wellness account credentials and secure synchronization defaults.</p>
+                                        
+                                        <form onSubmit={handleProfileUpdate} class="mt-6 flex flex-col gap-4">
+                                            <div class="flex flex-col gap-1">
+                                                <label class="text-xs font-bold uppercase text-slate-400 tracking-wider">Full Name</label>
+                                                <input 
+                                                    type="text" 
+                                                    value={profileName}
+                                                    onChange={(e) => setProfileName(e.target.value)}
+                                                    required
+                                                    class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-blue"
+                                                />
+                                            </div>
+
+                                            <div class="flex flex-col gap-1">
+                                                <label class="text-xs font-bold uppercase text-slate-400 tracking-wider">Email Address</label>
+                                                <input 
+                                                    type="email" 
+                                                    value={profileEmail}
+                                                    onChange={(e) => setProfileEmail(e.target.value)}
+                                                    required
+                                                    class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-blue"
+                                                />
+                                            </div>
+
+                                            <button 
+                                                type="submit" 
+                                                class="mt-2 bg-brand-blue text-white font-bold py-3 px-6 rounded-xl hover:bg-opacity-90 transition text-center"
+                                            >
+                                                Save Changes
+                                            </button>
+                                        </form>
+
+                                        <hr class="my-6 border-slate-200 dark:border-slate-800" />
+
+                                        <div class="bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800 p-4 rounded-2xl">
+                                            <h4 class="font-bold text-rose-500 text-sm">Danger Zone</h4>
+                                            <p class="text-xs text-rose-400 mt-1">Clearing internal state cache destroys local stored records. This resets the default profile.</p>
+                                            <button 
+                                                onClick={() => {
+                                                    localStorage.clear();
+                                                    window.location.reload();
+                                                }}
+                                                class="mt-3 bg-rose-500 text-white font-bold text-xs px-4 py-2 rounded-xl hover:bg-rose-600 transition"
+                                            >
+                                                Erase Local Storage Cache
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                            </main>
+                        </div>
+
+                    {/* APP FOOTER */}
+                    <footer class="no-print bg-white dark:bg-brand-darkCard border-t border-slate-100 dark:border-slate-800 py-6 text-center text-xs text-slate-400 transition mt-auto">
+                        <p>© 2026 MoodMate Wellness Inc. All rights reserved.</p>
+                        <p class="mt-1">Designed for Mindful Health and Cognitive Behavioral Therapy Support.</p>
+                    </footer>
+
+                </div>
+            );
+        }
+
+        // Render React Application Root
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
